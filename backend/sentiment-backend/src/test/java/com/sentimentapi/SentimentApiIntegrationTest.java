@@ -15,19 +15,28 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import javax.sql.DataSource;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,6 +56,9 @@ class SentimentApiIntegrationTest {
 
     @MockBean
     private DsServiceClient dsServiceClient;
+
+    @SpyBean
+    private DataSource dataSource;
 
     @Test
     @DisplayName("Fluxo completo: análise de sentimento e verificação de estatísticas")
@@ -151,26 +163,84 @@ class SentimentApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("Health check deve retornar status UP e propagar o modo do DS Service")
+    @DisplayName("Health check responde 200 e UP com o modelo real e o banco no ar, e propaga o modo do DS Service")
     void healthCheckDeveRetornarStatusUp() throws Exception {
-        when(dsServiceClient.getHealth()).thenReturn(Optional.of(
-                new DsServiceHealth("ok", "model", true, "abc123", null, List.of("Negativo", "Positivo"))
-        ));
+        when(dsServiceClient.getHealth()).thenReturn(Optional.of(dsServiceComModeloReal()));
 
         mockMvc.perform(get("/api/v1/health"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.service").value("sentiment-backend"))
+                .andExpect(jsonPath("$.dependencies.database.status").value("UP"))
                 .andExpect(jsonPath("$.dependencies['ds-service'].status").value("UP"))
                 .andExpect(jsonPath("$.dependencies['ds-service'].mode").value("model"))
                 .andExpect(jsonPath("$.dependencies['ds-service'].model_loaded").value(true));
     }
 
     @Test
-    @DisplayName("Health check deve reportar DS Service indisponível quando ele não responde")
+    @DisplayName("Health check responde 200 e DEGRADED quando o DS Service está em fallback")
+    void healthCheckDeveRetornarDegradedComDsServiceEmFallback() throws Exception {
+        when(dsServiceClient.getHealth()).thenReturn(Optional.of(
+                new DsServiceHealth("ok", "fallback", false, null,
+                        "Arquivo de modelo não encontrado", List.of("Negativo", "Positivo"))
+        ));
+
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DEGRADED"))
+                .andExpect(jsonPath("$.dependencies.database.status").value("UP"))
+                .andExpect(jsonPath("$.dependencies['ds-service'].status").value("UP"))
+                .andExpect(jsonPath("$.dependencies['ds-service'].mode").value("fallback"))
+                .andExpect(jsonPath("$.dependencies['ds-service'].model_loaded").value(false));
+    }
+
+    @Test
+    @DisplayName("Health check responde 503 e DOWN quando o DS Service não responde")
     void healthCheckDeveReportarDsServiceIndisponivel() throws Exception {
         when(dsServiceClient.getHealth()).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/v1/health"))
-                .andExpect(status().isOk())
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value("DOWN"))
                 .andExpect(jsonPath("$.dependencies['ds-service'].status").value("DOWN"));
+    }
+
+    @Test
+    @DisplayName("Health check responde 503 e DOWN quando o banco não responde, sem expor o erro")
+    void healthCheckDeveReportarBancoIndisponivel() throws Exception {
+        when(dsServiceClient.getHealth()).thenReturn(Optional.of(dsServiceComModeloReal()));
+        doThrow(new SQLException("Connection refused: jdbc:postgresql://10.99.99.99:5432/banco-interno"))
+                .when(dataSource).getConnection();
+
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value("DOWN"))
+                .andExpect(jsonPath("$.dependencies.database.status").value("DOWN"))
+                .andExpect(jsonPath("$.dependencies.database.length()").value(1))
+                .andExpect(content().string(not(containsString("10.99.99.99"))))
+                .andExpect(content().string(not(containsString("Connection refused"))));
+    }
+
+    @Test
+    @DisplayName("Health check responde 503 em até 3 segundos quando a consulta ao banco não termina")
+    void healthCheckNaoFicaPenduradoQuandoBancoNaoResponde() throws Exception {
+        when(dsServiceClient.getHealth()).thenReturn(Optional.of(dsServiceComModeloReal()));
+        doAnswer(invocacao -> {
+            Thread.sleep(10_000);
+            return null;
+        }).when(dataSource).getConnection();
+
+        long inicio = System.nanoTime();
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value("DOWN"))
+                .andExpect(jsonPath("$.dependencies.database.status").value("DOWN"));
+        Duration duracao = Duration.ofNanos(System.nanoTime() - inicio);
+
+        assertThat(duracao).isLessThan(Duration.ofSeconds(3));
+    }
+
+    private static DsServiceHealth dsServiceComModeloReal() {
+        return new DsServiceHealth("ok", "model", true, "abc123", null, List.of("Negativo", "Positivo"));
     }
 }

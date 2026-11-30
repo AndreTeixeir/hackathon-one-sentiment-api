@@ -30,15 +30,16 @@ app:
   cors:
     allowed-origins: https://sentiment.andreteixeira.dev.br,http://localhost:8080
 
-# Configuração do Actuator
+# Configuração do Actuator: só o health fica exposto, e sem detalhes das
+# dependências. O healthcheck dos contêineres olha apenas o código HTTP.
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health
   endpoint:
     health:
-      show-details: always
+      show-details: never
 
 # Configuração do Swagger/OpenAPI
 springdoc:

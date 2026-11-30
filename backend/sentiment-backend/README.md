@@ -133,12 +133,25 @@ GET /api/v1/health
       "model_loaded": true,
       "model_version": "e658513705ca048b2664fd3a4e7585f15ea611b3c05c3938e9c4eb17012d6c1e",
       "fallback_reason": null
+    },
+    "database": {
+      "status": "UP"
     }
   }
 }
 ```
 
 `mode` é `"model"` quando o ds-service está classificando com o modelo real, ou `"fallback"` quando caiu no heurístico de palavras-chave (arquivo do modelo ausente ou corrompido) — nesse caso `fallback_reason` traz o motivo.
+
+O `status` de cima resume as duas dependências:
+
+| `status` | HTTP | Situação |
+| :--- | :--- | :--- |
+| `UP` | `200` | ds-service com o modelo real (`mode` igual a `"model"` e `model_loaded` verdadeiro) e banco respondendo. |
+| `DEGRADED` | `200` | ds-service em modo de fallback e banco respondendo. |
+| `DOWN` | `503` | ds-service inacessível ou banco inacessível. |
+
+`database` traz só o `status` (`UP` ou `DOWN`). A consulta ao banco tem tempo limite de 2 segundos: sem resposta nesse prazo, o banco aparece como `DOWN`.
 
 ## 🧪 Testes
 

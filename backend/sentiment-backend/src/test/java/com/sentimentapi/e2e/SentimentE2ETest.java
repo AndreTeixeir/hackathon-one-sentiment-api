@@ -37,14 +37,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Ciclo de vida: o contexto do Spring, com o pool de conexões do Postgres,
  * é fechado no fim desta classe ({@code @DirtiesContext}), antes de os
- * contêineres pararem. A ordem das anotações garante isso: {@code @Testcontainers}
- * vem antes de {@code @SpringBootTest}, e o JUnit executa o {@code afterAll}
- * da extensão registrada primeiro por último. Sem isso, o contexto ficaria no
+ * contêineres pararem. O Testcontainers só para os contêineres {@code static}
+ * quando o JUnit encerra o contexto da classe, depois de todos os
+ * {@code afterAll}. Sem o {@code @DirtiesContext}, o contexto ficaria no
  * cache até o fim da JVM e, ao fechar, tentaria falar com um Postgres que já
  * não existe.</p>
  */
-@Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Testcontainers
 @DirtiesContext
 class SentimentE2ETest {
 

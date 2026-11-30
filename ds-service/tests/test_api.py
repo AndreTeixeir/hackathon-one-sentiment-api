@@ -51,3 +51,18 @@ def test_texto_curto_e_rejeitado():
     # é código morto, nunca alcançado; mesmo padrão encontrado no lado do
     # backend Java na Etapa 2 desta correção).
     assert response.status_code == 422
+
+
+def test_texto_acima_de_2000_caracteres_e_rejeitado():
+    with TestClient(app) as client:
+        response = client.post("/predict", json={"text": "a" * 2001})
+
+    assert response.status_code == 422
+
+
+def test_texto_de_2000_caracteres_e_aceito():
+    with TestClient(app) as client:
+        response = client.post("/predict", json={"text": "produto excelente " + "a" * 1982})
+
+    assert response.status_code == 200
+    assert response.json()["label"] in ("Positivo", "Negativo")

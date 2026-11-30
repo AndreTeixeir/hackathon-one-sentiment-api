@@ -65,7 +65,7 @@ A consulta ao banco tem tempo limite de 2 segundos no total, incluindo a espera 
 
 - O healthcheck dos contêineres continua no `/actuator/health`. O código HTTP desse endpoint não muda; só o corpo perde os detalhes.
 - Quem consulta `/api/v1/health` passa a receber 503 quando o `ds-service` ou o banco caem. Um monitor que olhe só o código HTTP passa a acusar essas quedas.
-- O passo do CI que espera a aplicação subir (`curl -sf` em `/api/v1/health`) só avança quando o `ds-service` e o banco respondem.
+- O passo do CI que espera a aplicação subir (`curl -sf` em `/api/v1/health`, até 60 tentativas) só encerra a espera antes da última tentativa quando o `ds-service` e o banco respondem.
 - Cada chamada a `/api/v1/health` consulta o banco, com até 2 segundos de espera.
 
 ## 7. Quando revisitar esta decisão

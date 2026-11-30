@@ -33,7 +33,7 @@ Classifica um texto em português como `Positivo` ou `Negativo`, com uma probabi
 4. O backend mapeia `label` para o enum `Sentimento` (`Sentimento.fromLabel`) e persiste o resultado na tabela `analise_resultado` (entidade JPA `AnaliseResultado`, coluna `sentimento` com `CHECK (sentimento IN ('POSITIVO', 'NEGATIVO'))`).
 5. A resposta (`previsao`, `probabilidade`) volta diretamente ao chamador de `/api/v1/sentiment` — **não há distinção de papel "Comprador" vs "Vendedor"** nesta implementação; quem chama o endpoint recebe a classificação na própria resposta HTTP. (Essa distinção existe como decisão de produto registrada no ADR-002, mas pertence a uma arquitetura de backend diferente da que está em `main`: as demais branches usam outro pacote Java, `br.com.hackathonone.sentiment_backend`, em vez do `com.sentimentapi` da `main`.)
 
-Não há tabela `comentario`, `notificacao` ou `modelo_ml` na implementação atual — essas entidades pertencem ao schema descrito em `ddl/schema-postgres.sql`, que diverge da entidade JPA realmente usada (`AnaliseResultado`/`analise_resultado`). Essa divergência de schema é conhecida e está fora do escopo desta correção.
+Não há tabela `comentario`, `notificacao` ou `modelo_ml` na implementação atual — essas entidades pertencem ao schema descrito em `docs/proposta-inicial/ddl/schema-postgres.sql`, que diverge da entidade JPA realmente usada (`AnaliseResultado`/`analise_resultado`). Essa divergência de schema é conhecida e está fora do escopo desta correção.
 
 ### 2.3. Usos pretendidos
 

@@ -66,3 +66,10 @@ def test_texto_de_2000_caracteres_e_aceito():
 
     assert response.status_code == 200
     assert response.json()["label"] in ("Positivo", "Negativo")
+
+
+def test_descricao_do_label_cita_so_as_classes_do_modelo_binario():
+    descricao = app.openapi()["components"]["schemas"]["PredictResponse"]["properties"]["label"]["description"]
+
+    assert "Neutro" not in descricao
+    assert "Positivo" in descricao and "Negativo" in descricao

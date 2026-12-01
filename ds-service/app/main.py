@@ -1,18 +1,22 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from .schemas import PredictRequest, PredictResponse
 from .model import SentimentModel
 
-app = FastAPI(title="ds-service", version="0.1.0")
-
 MODEL_PATH = os.getenv("MODEL_PATH", "models/sentiment.joblib")
 model = SentimentModel(model_path=MODEL_PATH)
 
 
-@app.on_event("startup")
-def on_startup() -> None:
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Carrega o modelo na partida da aplicação, antes de aceitar requisições.
     model.load()
+    yield
+
+
+app = FastAPI(title="ds-service", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/health")

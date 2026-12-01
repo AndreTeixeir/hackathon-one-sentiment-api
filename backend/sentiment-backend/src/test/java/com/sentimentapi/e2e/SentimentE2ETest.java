@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -33,9 +34,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Um mock de DsServiceClient nunca exercitaria essa falha — só um contêiner
  * construído de verdade a partir do Dockerfile do repositório expõe se o
  * COPY do artefato está funcionando.
+ *
+ * <p>Ciclo de vida: o contexto do Spring, com o pool de conexões do Postgres,
+ * é fechado no fim desta classe ({@code @DirtiesContext}), antes de os
+ * contêineres pararem. O Testcontainers só para os contêineres {@code static}
+ * quando o JUnit encerra o contexto da classe, depois de todos os
+ * {@code afterAll}. Sem o {@code @DirtiesContext}, o contexto ficaria no
+ * cache até o fim da JVM e, ao fechar, tentaria falar com um Postgres que já
+ * não existe.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
+@DirtiesContext
 class SentimentE2ETest {
 
     @Container

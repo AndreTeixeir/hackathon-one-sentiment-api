@@ -89,13 +89,14 @@ Certifique-se de ter o **Docker** e o **Docker Compose** instalados em sua máqu
 | `POST` | `/api/v1/sentiment` | Analisa um texto avulso e retorna o sentimento (Positivo ou Negativo) com a probabilidade. |
 | `POST` | `/api/v1/sentiment/batch` | Analisa uma lista de textos de uma vez. |
 | `GET` | `/api/v1/stats` | Estatísticas agregadas de todas as análises já feitas. |
-| `GET` | `/api/v1/health` | Saúde da aplicação e do microserviço de ML — inclui se o modelo real está carregado ou se está em modo de fallback. |
+| `GET` | `/api/v1/health` | Saúde da aplicação, do microserviço de ML e do banco. Responde `200` com `status` `UP` (modelo real carregado e banco respondendo) ou `DEGRADED` (microserviço de ML em modo de fallback), e `503` com `DOWN` quando o microserviço de ML ou o banco não respondem. |
 
 > Para a lista completa (incluindo schemas de request/response), consulte a documentação Swagger na URL de demonstração.
 
 ## 🔒 Limites e acesso pelo navegador
 
-*   **Tamanho do texto:** o campo `text` aceita de 3 a 2.000 caracteres, no envio simples e em cada item do lote (`/api/v1/sentiment/batch`, até 100 textos por requisição). Fora desse intervalo, a API responde `400`.
+*   **Tamanho do texto:** o campo `text` aceita de 3 a 2.000 caracteres, no envio simples e em cada item do lote (`/api/v1/sentiment/batch`, até 100 textos por requisição). O mínimo de 3 é contado sem os espaços do início e do fim (`"  a"` é recusado); o máximo de 2.000 conta o texto como foi enviado. Fora desse intervalo, a API responde `400`.
+*   **Requisição inválida:** rota inexistente responde `404`; método HTTP que a rota não aceita, `405`, com o cabeçalho `Allow`; corpo ausente ou JSON malformado, `400`; corpo enviado com `Content-Type` que não é JSON (por exemplo, `text/plain`), `415`. A resposta traz `status`, `error`, `message` e `path`, sem detalhe interno.
 *   **CORS:** chamadas feitas por navegador só são aceitas das origens `https://sentiment.andreteixeira.dev.br` e `http://localhost:8080`, sem credenciais e com os métodos `GET` e `POST`. Outras origens recebem `403`. A lista fica em `app.cors.allowed-origins`, no `application.yml`. Requisições que não vêm de um navegador (por exemplo, `curl`) e as do próprio frontend servido pelo Spring (mesma origem) não são afetadas.
 
 ## 🔄 Integração Contínua

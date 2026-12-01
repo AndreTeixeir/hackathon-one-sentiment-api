@@ -25,13 +25,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Limite de 2.000 caracteres do campo {@code text}, no envio simples e em
- * cada item do lote.
+ * Limites de tamanho do campo {@code text}, no envio simples e em cada item
+ * do lote: no mínimo 3 caracteres sem contar os espaços das pontas, e no
+ * máximo 2.000 caracteres contando o texto como foi enviado.
  */
 @WebMvcTest(SentimentController.class)
 class SentimentRequestLimiteTest {
 
     private static final String MENSAGEM_DO_CAMPO = "O campo 'text' deve ter entre 3 e 2000 caracteres";
+    private static final String MENSAGEM_OBRIGATORIO = "O campo 'text' é obrigatório";
 
     private static final String TEXTO_NO_LIMITE = "a".repeat(2000);
     private static final String TEXTO_ACIMA_DO_LIMITE = "a".repeat(2001);
@@ -96,6 +98,75 @@ class SentimentRequestLimiteTest {
                 .andExpect(jsonPath("$.details[0]").value(MENSAGEM_DO_CAMPO));
 
         verify(sentimentService, never()).analisarBatch(any(BatchSentimentRequest.class));
+    }
+
+    @Test
+    @DisplayName("Envio simples: uma letra precedida de espaços é recusada com 400 e a mensagem do campo")
+    void envioSimplesRecusaUmaLetraComEspacosNoInicio() throws Exception {
+        confereRecusaComMensagemDoCampo("  a");
+    }
+
+    @Test
+    @DisplayName("Envio simples: uma letra seguida de espaços é recusada com 400 e a mensagem do campo")
+    void envioSimplesRecusaUmaLetraComEspacosNoFim() throws Exception {
+        confereRecusaComMensagemDoCampo("a  ");
+    }
+
+    @Test
+    @DisplayName("Envio simples: três letras com espaços nas pontas são aceitas")
+    void envioSimplesAceitaTresLetrasComEspacosNasPontas() throws Exception {
+        when(sentimentService.analisar(any(SentimentRequest.class)))
+                .thenReturn(SentimentResponse.builder().previsao("Positivo").probabilidade(0.9).build());
+
+        mockMvc.perform(post("/api/v1/sentiment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SentimentRequest(" abc "))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.previsao").value("Positivo"));
+    }
+
+    @Test
+    @DisplayName("Envio simples: texto só com espaços é recusado com 400 e a mensagem de campo obrigatório")
+    void envioSimplesRecusaTextoSoComEspacos() throws Exception {
+        mockMvc.perform(post("/api/v1/sentiment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SentimentRequest("   "))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Erro de Validação"))
+                .andExpect(jsonPath("$.details[0]").value(MENSAGEM_OBRIGATORIO));
+
+        verify(sentimentService, never()).analisar(any(SentimentRequest.class));
+    }
+
+    @Test
+    @DisplayName("Envio simples: o máximo de 2.000 conta os espaços das pontas")
+    void envioSimplesContaEspacosDasPontasNoMaximo() throws Exception {
+        confereRecusaComMensagemDoCampo(" " + "a".repeat(1999) + " ");
+    }
+
+    @Test
+    @DisplayName("Lote: um item com uma letra e espaços recusa o lote com 400 e a mensagem do campo")
+    void loteRecusaItemComUmaLetraEEspacos() throws Exception {
+        mockMvc.perform(post("/api/v1/sentiment/batch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loteDe("Texto curto e válido", "  a"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Erro de Validação"))
+                .andExpect(jsonPath("$.details[0]").value(MENSAGEM_DO_CAMPO));
+
+        verify(sentimentService, never()).analisarBatch(any(BatchSentimentRequest.class));
+    }
+
+    private void confereRecusaComMensagemDoCampo(String texto) throws Exception {
+        mockMvc.perform(post("/api/v1/sentiment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SentimentRequest(texto))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Erro de Validação"))
+                .andExpect(jsonPath("$.details.length()").value(1))
+                .andExpect(jsonPath("$.details[0]").value(MENSAGEM_DO_CAMPO));
+
+        verify(sentimentService, never()).analisar(any(SentimentRequest.class));
     }
 
     private static BatchSentimentRequest loteDe(String... textos) {

@@ -8,6 +8,8 @@ A descrição do sistema real está no [README da raiz](../../README.md), nos [A
 
 Os caminhos citados dentro destes documentos são os da época, no formato `docs/...` (por exemplo, `docs/uml/...`). Hoje esses arquivos ficam em `docs/proposta-inicial/...` (por exemplo, `docs/proposta-inicial/uml/...`).
 
+O script de banco do desenho inicial, citado nestes documentos como `ddl/schema-postgres.sql`, está em `ddl/`, dentro desta pasta (`docs/proposta-inicial/ddl/schema-postgres.sql`).
+
 ## Ajustes posteriores
 
 `database.md` e `requisitos.md` receberam ajustes em setembro de 2026 para o contrato binário de sentimento (`POSITIVO` e `NEGATIVO`, sem `NEUTRO`), registrados no ADR-004 (seção 5.4). Os dois continuam descrevendo o desenho inicial.

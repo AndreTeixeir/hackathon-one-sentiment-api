@@ -46,11 +46,18 @@ def test_texto_curto_e_rejeitado():
     with TestClient(app) as client:
         response = client.post("/predict", json={"text": "ab"})
 
-    # Validação do Pydantic (Field min_length=3) intercepta antes do handler —
-    # 422, não o 400 que o `if len(text) < 3` de main.py sugere (esse trecho
-    # é código morto, nunca alcançado; mesmo padrão encontrado no lado do
-    # backend Java na Etapa 2 desta correção).
+    # "ab" é recusado pela validação do Pydantic (min_length=3 em PredictRequest)
+    # com 422, antes de chegar à rota. A recusa de texto que fica curto depois
+    # de tirar os espaços das pontas é coberta por
+    # test_texto_curto_sem_os_espacos_das_pontas_e_rejeitado.
     assert response.status_code == 422
+
+
+def test_texto_curto_sem_os_espacos_das_pontas_e_rejeitado():
+    with TestClient(app) as client:
+        response = client.post("/predict", json={"text": "  a"})
+
+    assert response.status_code == 400
 
 
 def test_texto_acima_de_2000_caracteres_e_rejeitado():
